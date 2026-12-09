@@ -78,7 +78,7 @@ function parsePatchList(raw) {
 }
 
 export const NATIVE_DSH_EFFORTS = new Set(['off', 'low', 'high', 'max']);
-const UNSAFE_TEXT = /!!js|[\r\n]|^\s*(?:[/\\]{2}|(?:basic|bearer)\s)/i;
+const UNSAFE_TEXT = /!!js|[\r\n]|^\s*(?:[/\\]{2}|(?:basic|bearer)\s+\S+\s*$)/i;
 const URL_TEXT = /:\/\/|^\s*(?:https?|file|data|javascript|ftp|wss?|mailto):/i;
 
 function isIdentifier(value) {
@@ -109,10 +109,11 @@ function isRoutingURL(value) {
 
 // DSH resolves this name against its own credential store and launch environment.
 const CREDENTIAL_REF = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const HEADERS_KEY = /^(?:(?:default|custom|extra|request)[-_]?)?headers$/i;
 const INLINE_CREDENTIAL =
-  /^(?:(?:x[-_])?api[-_]?key|(?:access|refresh)?[-_]?token|(?:client[-_]?)?secret|(?:custom[-_]?)?credentials?|password|authorization|bearer|cookie)$/i;
+  /^(?:(?:x[-_]?)?api[-_]?key|(?:access|secret|private|signing|auth)[-_]?key|(?:access|refresh|auth|bearer|api|session|id)?[-_]?token|(?:client|api|app|signing)?[-_]?secret|(?:custom[-_]?)?credentials?|pass(?:word|phrase)|authorization|bearer|cookie)$/i;
 const UNSAFE_OBJECT_KEY = /^(?:__proto__|constructor|prototype|__jsExpr)$/i;
-const RESERVED_METADATA_KEY = /^(?:headers|baseURL|apiKeyEnv)$/i;
+const RESERVED_METADATA_KEY = /^(?:baseURL|apiKeyEnv)$/i;
 
 function credentialBindingError(config, baseURL) {
   if (Object.hasOwn(config, 'apiKeyEnv')) {
@@ -123,10 +124,10 @@ function credentialBindingError(config, baseURL) {
       return 'Cannot inherit DSH provider: baseURL cannot be preserved with apiKeyEnv.';
     }
   }
-  // A custom header can supply authentication under any name, including on a default endpoint.
-  const hasHeaders =
-    Object.hasOwn(config, 'headers') &&
-    (!isSettings(config.headers) || Object.keys(config.headers).length > 0);
+  // Custom headers can supply authentication under any name, including on a default endpoint.
+  const hasHeaders = Object.entries(config).some(
+    ([key, value]) => HEADERS_KEY.test(key) && (!isSettings(value) || Object.keys(value).length > 0)
+  );
   if (hasHeaders || Object.keys(config).some((key) => INLINE_CREDENTIAL.test(key))) {
     return (
       'Cannot inherit DSH provider with inline credentials or custom headers. ' +
@@ -143,6 +144,7 @@ function isSafeMetadataKey(key) {
   return (
     isIdentifier(key) &&
     !UNSAFE_OBJECT_KEY.test(key) &&
+    !HEADERS_KEY.test(key) &&
     !RESERVED_METADATA_KEY.test(key) &&
     !INLINE_CREDENTIAL.test(key)
   );
