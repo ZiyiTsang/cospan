@@ -99,9 +99,20 @@ function formatContractLine(c) {
 function printDoctorTargetBlock(id, info, contractReport, pingReport) {
   const statusLabel = formatTargetStatusLabel(info);
   const versionSuffix = info.version ? ` (${info.version})` : '';
+  const selectionSuffix = info.installed && info.selection ? ` [${info.selection}]` : '';
   process.stdout.write(
-    `  ${id.padEnd(8)} ${statusLabel.padEnd(20)} ${info.binary || '-'}${versionSuffix}\n`
+    `  ${id.padEnd(8)} ${statusLabel.padEnd(20)} ` +
+      `${info.binary || '-'}${versionSuffix}${selectionSuffix}\n`
   );
+  if (info.candidates?.length > 1) {
+    process.stdout.write('           candidates:\n');
+    for (const candidate of info.candidates) {
+      const version = candidate.version ? ` (${candidate.version})` : '';
+      process.stdout.write(
+        `             ${candidate.selected ? '*' : ' '} ${candidate.binary}${version}\n`
+      );
+    }
+  }
   if (contractReport)
     process.stdout.write(`           contract: ${formatContractLine(contractReport)}\n`);
   if (pingReport) {
@@ -266,7 +277,11 @@ export function cmdInstall(opts) {
     const verb = outcome.configFile.created ? 'Created' : 'Verified';
     process.stdout.write(`${verb} global config -> ${outcome.configFile.path}\n`);
   }
-  process.stdout.write(`Pinned discovered target binaries -> ${outcome.targetsPath}\n`);
+  if (outcome.targetsPath) {
+    process.stdout.write(`Saved discovered target binaries -> ${outcome.targetsPath}\n`);
+  } else {
+    process.stdout.write('Warning: could not save discovered target binaries\n');
+  }
   for (const r of outcome.results) {
     if (r.host === 'agy') {
       process.stdout.write(

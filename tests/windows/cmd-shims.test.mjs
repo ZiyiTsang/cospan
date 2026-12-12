@@ -44,6 +44,51 @@ test(
   }
 );
 
+test('win32 doctor marks the newest PATH shim and reuses the on-disk cache', WIN_ONLY, (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cospan-win-versions-'));
+  t.after(() => rmTree(root));
+  const calls = path.join(root, 'calls.txt');
+  const shims = ['1.0.0', '2.0.0'].map((version) => {
+    const dir = path.join(root, version);
+    fs.mkdirSync(dir);
+    fs.writeFileSync(
+      path.join(dir, 'cli.mjs'),
+      "import fs from 'node:fs';\n" +
+        "fs.appendFileSync('calls.txt', '1');\n" +
+        'console.log(' +
+        JSON.stringify(version) +
+        ');\n'
+    );
+    return writeNpmCmdShim(dir, 'agy', 'cli.mjs');
+  });
+  const env = buildChildEnv(
+    {
+      COSPAN_HOME: root,
+      COSPAN_CONFIG_DIR: root,
+      USERPROFILE: root,
+      APPDATA: root,
+      LOCALAPPDATA: root,
+      PATH: shims.map((shim) => path.dirname(shim)).join(';'),
+      CODEX_BIN: FAKE_FILES.codex,
+      CLAUDE_BIN: FAKE_FILES.claude,
+      DSH_BIN: FAKE_FILES.dsh,
+      GROK_BIN: FAKE_FILES.grok,
+    },
+    ['AGY_BIN']
+  );
+
+  for (let i = 0; i < 2; i++) {
+    const res = runCospan(['doctor', '--offline'], { cwd: root, env });
+    assert.equal(res.code, 0, res.stderr);
+    assert.ok(res.stdout.includes(shims[1] + ' (2.0.0) [latest]'));
+    assert.ok(res.stdout.includes('candidates:'));
+    assert.ok(res.stdout.includes('  ' + shims[0] + ' (1.0.0)'));
+    assert.ok(res.stdout.includes('* ' + shims[1] + ' (2.0.0)'));
+    assert.match(res.stdout, /codex\.mjs .*\[env\]/);
+    assert.equal(fs.readFileSync(calls, 'utf8'), '11');
+  }
+});
+
 test(
   'win32 .cmd shims: ask and send+wait preserve cmd.exe-hostile prompts on codex and agy',
   WIN_ONLY,
@@ -158,7 +203,8 @@ test(
       ).href;
       const probeScript =
         `import { discoverAllTargets } from ${JSON.stringify(targetsUrl)};` +
-        'process.stdout.write(JSON.stringify(discoverAllTargets()));';
+        'const targets = discoverAllTargets({ queryAppxRegistry: () => "" });' +
+        'process.stdout.write(JSON.stringify(targets));';
 
       const env = buildChildEnv(
         {

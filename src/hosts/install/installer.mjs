@@ -7,6 +7,7 @@ import { replaceFile } from '../../runtime/jobs/state-lock.mjs';
 import {
   buildSpawnCommand,
   discoverAllTargets,
+  loadPinnedTargets,
   savePinnedTargets,
 } from '../../runtime/targets/registry.mjs';
 import { cospanHomeDir, ensureDefaultGlobalConfig } from '../../runtime/targets/config.mjs';
@@ -389,13 +390,20 @@ export function runInstall({ host = 'all', force = false, registerWithCodexCli =
   } catch {}
   const configFile = ensureDefaultGlobalConfig();
   const discovered = discoverAllTargets();
-  const pinned = {};
+  const targets = loadPinnedTargets();
   for (const [id, info] of Object.entries(discovered)) {
+    const previous = targets[id];
+    if (previous?.pinned === true) {
+      if (info.installed && info.binary === previous.binary) {
+        targets[id] = { ...previous, version: info.version, phase: info.phase };
+      }
+      continue;
+    }
     if (info.installed && info.binary) {
-      pinned[id] = { binary: info.binary, version: info.version, phase: info.phase };
+      targets[id] = { binary: info.binary, version: info.version, phase: info.phase };
     }
   }
-  const targetsPath = savePinnedTargets(pinned);
+  const targetsPath = savePinnedTargets(targets);
 
   const results = [];
   if (host === 'all' || host === 'agy') {
