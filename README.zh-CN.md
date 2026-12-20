@@ -81,6 +81,14 @@ grok plugin install cospan@cospan --trust
 
 装完记得重启一次 Claude Code、Codex 或 Grok Build 让插件生效。
 
+**Oh My Pi（`omp` 19.4.9+）**
+
+```bash
+omp plugin install cospan
+```
+
+新开会话后，omp 会自动加载扩展、Skills 和 MCP 服务。用 `/subagents` 查看 Cospan 任务进度。
+
 </details>
 
 <details>
@@ -92,6 +100,7 @@ grok plugin install cospan@cospan --trust
 - **OpenAI Codex (`codex`)**：`codex plugin marketplace upgrade && codex plugin add cospan@cospan`
 - **DeepSeek Harness (`dsh`)**：`dsh plugin --profile desktop add 'github:keli-wen/cospan#<tag-or-commit>'`
 - **Grok Build (`grok`)**：`grok plugin update cospan`
+- **Oh My Pi（`omp`）**：运行 `omp plugin upgrade cospan`，重启 omp 后执行 `node ~/.omp/plugins/node_modules/cospan/bin/cospan.mjs doctor --check`。使用本地链接时，直接更新源码即可。
 
 Claude Code 和 Codex 会按版本号缓存插件，更新完要重启客户端才能生效。随时可以跑 `node <cospan路径>/bin/cospan.mjs doctor --check`（不消耗任何模型额度）检查五家 CLI（`agy`、`codex`、`claude`、`dsh`、`grok`）路径和参数是否正常；Windows 写法和缓存强制刷新细节见 [docs/INSTALL_FOR_AGENTS.md](docs/INSTALL_FOR_AGENTS.md)。
 

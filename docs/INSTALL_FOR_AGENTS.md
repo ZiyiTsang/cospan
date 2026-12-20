@@ -68,6 +68,11 @@ Use `claude plugin ...` from shell tools (humans can type `/plugin ...` in the T
 - **Install**: `grok plugin marketplace add keli-wen/cospan` then `grok plugin install cospan@cospan --trust` (or `grok plugin install /path/to/cospan --trust` for a local checkout).
 - **Upgrade**: `grok plugin update cospan`. **Restart Grok Build** afterwards.
 
+### Oh My Pi (`omp`)
+
+- **Install** (omp 19.4.9+): `omp plugin install cospan` or `omp plugin link "$PWD"` from a local checkout.
+- **Upgrade**: `omp plugin upgrade cospan` or update the linked checkout. Start a new session to load the extension, bundled Skills and MCP server. Use `/subagents` to view Cospan jobs.
+
 ## 3. Verification & Optional Smoke Test
 
 1. **Locate the active CLI** for the host being verified:
@@ -80,6 +85,7 @@ Use `claude plugin ...` from shell tools (humans can type `/plugin ...` in the T
 | `codex`        | Path from `codex plugin list` (for `cospan@cospan-local`, read `cospanBin` in `mcp/cospan-runtime.json`)                           |
 | `dsh`          | Active profile's `node_modules/cospan` (`dsh plugin --profile desktop\|web list`; default `~/.dsh/profiles/<name>`, or `DSH_HOME`) |
 | `grok`         | Enabled plugin dir with `.grok-plugin/plugin.json` from `grok plugin list --json`                                                  |
+| `omp`          | `~/.omp/plugins/node_modules/cospan` by default, or the linked checkout                                                            |
 
 2. **Zero-token contract check (run automatically from the target workspace)**:
 

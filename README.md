@@ -82,6 +82,14 @@ grok plugin install cospan@cospan --trust
 
 Restart Claude Code, Codex, or Grok Build afterwards so the plugin loads.
 
+**Oh My Pi (`omp` 19.4.9+)**
+
+```bash
+omp plugin install cospan
+```
+
+Start a new session to load the extension, Skills and MCP server automatically. Use `/subagents` to track Cospan jobs.
+
 </details>
 
 <details>
@@ -93,6 +101,7 @@ Restart Claude Code, Codex, or Grok Build afterwards so the plugin loads.
 - **OpenAI Codex (`codex`)**: `codex plugin marketplace upgrade && codex plugin add cospan@cospan`
 - **DeepSeek Harness (`dsh`)**: `dsh plugin --profile desktop add 'github:keli-wen/cospan#<tag-or-commit>'`
 - **Grok Build (`grok`)**: `grok plugin update cospan`
+- **Oh My Pi (`omp`)**: `omp plugin upgrade cospan`, then restart omp and run `node ~/.omp/plugins/node_modules/cospan/bin/cospan.mjs doctor --check`. For a linked checkout, update the checkout instead.
 
 Claude Code and Codex cache plugins by version and require a restart after upgrading. Run `node <cospan-repo>/bin/cospan.mjs doctor --check` (zero tokens) at any time to verify installed CLI binaries and flag contracts; see [docs/INSTALL_FOR_AGENTS.md](docs/INSTALL_FOR_AGENTS.md) for cache-refresh and Windows notes.
 
