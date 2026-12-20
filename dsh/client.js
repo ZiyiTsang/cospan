@@ -3404,13 +3404,32 @@ ol.cospan-md-list {
           return L.synthDone(n);
         }
 
+        function sessionOriginJob(model, from) {
+          if (!from) return null;
+          const src = model.tiers.flatMap((t) => t.stages).find((s) => s.name === from);
+          if (!src || !src.rows.length) return null;
+          const row =
+            src.kind === 'orchestrate'
+              ? src.rows.findLast((r) => !r.job.traceOnly && r.job.role === 'lead')
+              : src.rows.findLast((r) => !r.job.traceOnly);
+          return row ? row.job : null;
+        }
+
+        function sessionOriginAgent(model, from) {
+          const j = sessionOriginJob(model, from);
+          return j ? { target: j.target, model: j.model, effort: j.effort } : null;
+        }
+
         function stageSummary(model, st, L) {
           if (st.kind === 'refine') return refineSummary(st, L);
           if (st.kind === 'orchestrate') return orchSummary(st, L);
           if (st.kind === 'synthesize') return synthSummary(st, L);
           if (st.kind === 'continue' && st.from) {
             const src = model.tiers.flatMap((t) => t.stages).find((s) => s.name === st.from);
-            const role = src && src.agent && src.agent.role;
+            const origin = sessionOriginJob(model, st.from);
+            const planned = src && (src.agent || src.lead);
+            const liveRole = origin && origin.role !== origin.target ? origin.role : null;
+            const role = liveRole || (planned && planned.role) || null;
             return L.continueFrom(role ? `${st.from} ${L.roles[role] || role}` : st.from);
           }
           return '';
@@ -3451,6 +3470,7 @@ ol.cospan-md-list {
           jobLabel,
           whereOf,
           roundOf,
+          sessionOriginAgent,
         });
       }
 
@@ -4133,16 +4153,36 @@ ol.cospan-md-list {
           return `${day} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
         }
 
+        const EMBEDDED_EFFORT_PREFIX_RE = /^(?:gemini-|claude-)/i;
+        const EMBEDDED_EFFORT_SUFFIX_RE = /^(.*)-(low|medium|high|xhigh)$/i;
+
         function shortModelLabel(model, effort) {
           const base = String(model || '').trim();
-          if (!base) return effort ? `default · ${effort}` : 'default';
-          const compact = base
+          const eff = String(effort || '').trim();
+          if (!base) return eff ? `default · ${eff}` : 'default';
+          let stem = base;
+          let shownEffort = eff;
+          if (EMBEDDED_EFFORT_PREFIX_RE.test(base)) {
+            const m = EMBEDDED_EFFORT_SUFFIX_RE.exec(base);
+            if (m && EMBEDDED_EFFORT_PREFIX_RE.test(m[1])) {
+              stem = m[1];
+              if (!shownEffort) shownEffort = m[2].toLowerCase();
+            }
+          }
+          const compact = stem
             .replace(/^gemini-/, '')
             .replace(/^deepseek-/, '')
             .replace(/^claude-/, '')
             .replace(/^gpt-/, '')
             .replace(/^grok-/, '');
-          if (effort && !compact.endsWith(`-${effort}`)) return `${compact} · ${effort}`;
+          if (shownEffort) {
+            const suffix = `-${shownEffort.toLowerCase()}`;
+            if (compact.toLowerCase().endsWith(suffix)) {
+              const trimmed = compact.slice(0, -suffix.length);
+              return trimmed ? `${trimmed} · ${shownEffort}` : compact;
+            }
+            return `${compact} · ${shownEffort}`;
+          }
           return compact;
         }
 
@@ -5893,7 +5933,8 @@ ol.cospan-md-list {
             }
             const max = Number.isFinite(st.max) ? st.max : 2;
             if (last.status === 'running' || last.verdict !== 'revise' || r.n >= max) return null;
-            return this.ghostRowV(asAgent(lastOf('fix')) || st.fixer, lx.fixN(r.n + 1), { key });
+            const fixer = asAgent(lastOf('fix')) || FV.sessionOriginAgent(model, st.from) || st.fixer;
+            return this.ghostRowV(fixer, lx.fixN(r.n + 1), { key });
           }
 
           stageRowsV(model, st) {
@@ -5908,7 +5949,10 @@ ol.cospan-md-list {
             if (st.kind === 'orchestrate') return this.orchRowsV(model, st);
             if (st.kind === 'synthesize') return this.synthRowsV(model, st);
             if (!st.rows.length) {
-              const agent = st.agent || null;
+              const agent =
+                (st.kind === 'continue' ? FV.sessionOriginAgent(model, st.from) : null) ||
+                st.agent ||
+                null;
               const label =
                 st.kind === 'continue'
                   ? lx.continueLabel
