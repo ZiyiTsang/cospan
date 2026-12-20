@@ -22,6 +22,7 @@ const VALUE_FLAGS = new Set([
   '--extra-rounds',
   '--host',
   '--config',
+  '--output',
 ]);
 
 const BOOL_FLAGS = new Set([
@@ -86,6 +87,21 @@ function tryConsumeInlineValueFlag(opts, token) {
   return true;
 }
 
+const OUTPUT_SUBCMDS = new Set(['send', 'continue', 'restart', 'ask', 'wait', 'result']);
+const WAIT_REQUIRED_OUTPUT_SUBCMDS = new Set(['send', 'continue', 'restart']);
+
+function validateOutputFlag(subcmd, opts) {
+  if (opts.output === undefined) return;
+  if (!String(opts.output).trim()) die('--output requires a non-empty file path');
+  if (!OUTPUT_SUBCMDS.has(subcmd)) {
+    die(`--output is not supported on ${subcmd || 'this command'}`);
+  }
+  if (opts.json) die('cannot combine `--output` and `--json`');
+  if (WAIT_REQUIRED_OUTPUT_SUBCMDS.has(subcmd) && !opts.wait) {
+    die(`--output requires --wait on ${subcmd}`);
+  }
+}
+
 export function parseCliArgs(argv) {
   const opts = { _: [] };
   const hasSubcmd = argv.length > 0 && !argv[0].startsWith('-');
@@ -122,6 +138,7 @@ export function parseCliArgs(argv) {
   if (opts.extraRounds !== undefined && (subcmd !== 'flow' || opts._[0] !== 'continue')) {
     die('--extra-rounds is only available on flow continue');
   }
+  validateOutputFlag(subcmd, opts);
   return { subcmd, opts };
 }
 
@@ -203,19 +220,19 @@ export function printHelp() {
     '',
     'Usage:',
     '  cospan send --to <agy|codex|claude|dsh|grok> [--readonly] [--restricted|--unrestricted]',
-    '    [--wait] [--raw] [--model <id>] [--effort <lvl>] [--timeout <dur>]',
+    '    [--wait] [--raw] [--model <id>] [--effort <lvl>] [--timeout <dur>] [--output <p>]',
     '    [--config <path>] (--prompt <t> | --prompt-file <p> | --stdin)',
     '  cospan ask  --to <agy|codex|claude|dsh|grok> [--restricted|--unrestricted]',
-    '    [--model <id>] [--effort <lvl>] [--timeout <dur>] [--config <path>]',
+    '    [--model <id>] [--effort <lvl>] [--timeout <dur>] [--output <p>] [--config <path>]',
     '    (--prompt <t> | --prompt-file <p> | --stdin)',
-    '  cospan continue (--id <job-id> | --last [--to <target>]) [--wait]',
+    '  cospan continue (--id <job-id> | --last [--to <target>]) [--wait] [--output <p>]',
     '    [--restricted|--unrestricted] [--timeout <dur>] [--model <id>] [--effort <lvl>]',
     '    (--prompt <t> | --prompt-file <p> | --stdin)',
-    '  cospan wait [<job-id>...] [--timeout <dur>]',
+    '  cospan wait [<job-id>...] [--timeout <dur>] [--output <p>]',
     '  cospan observe [<job-id>]',
-    '  cospan result [<job-id>]',
+    '  cospan result [<job-id>] [--output <p>]',
     '  cospan cancel <job-id>',
-    '  cospan restart <job-id> [--wait] [--timeout <dur>]',
+    '  cospan restart <job-id> [--wait] [--timeout <dur>] [--output <p>]',
     '  cospan status [<job-id>]',
     '  cospan flow <name|path> [--wait] [--foreground] [--restricted|--unrestricted]',
     '    [--timeout <dur>] [--config <path>] [--json] (--prompt <t> | --prompt-file <p> | --stdin)',

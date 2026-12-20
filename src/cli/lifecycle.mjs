@@ -57,7 +57,7 @@ function attachSignalCancel(jobId, getRoot) {
 
 export async function waitForSingleJob(
   initialId,
-  { root = repoRoot(), budget, cancelOnSignal = false } = {}
+  { root = repoRoot(), budget, cancelOnSignal = false, outputPath = null } = {}
 ) {
   let jobRoot = root;
   const findTarget = (lookupId) => {
@@ -95,7 +95,7 @@ export async function waitForSingleJob(
         }
       }
     }
-    return renderJobResponse(job, { root: jobRoot });
+    return renderJobResponse(job, { root: jobRoot, outputPath });
   } finally {
     sig?.detach();
   }
@@ -103,6 +103,9 @@ export async function waitForSingleJob(
 
 export async function cmdWait(opts) {
   const ids = collectUniqueWaitIds(opts);
+  if (opts.output !== undefined && ids.length > 1) {
+    die('--output is only supported when waiting on a single job');
+  }
   const timeout = opts.timeout || DEFAULT_WAIT_TIMEOUT;
   const budget = durationToMs(timeout);
   if (!Number.isFinite(budget) || budget < 0)
@@ -112,7 +115,11 @@ export async function cmdWait(opts) {
   if (ids.length > 1) {
     return waitForBatchJobs(ids, { root: jobRoot, budget });
   }
-  return waitForSingleJob(ids[0] || null, { root: jobRoot, budget });
+  return waitForSingleJob(ids[0] || null, {
+    root: jobRoot,
+    budget,
+    outputPath: opts.output || null,
+  });
 }
 
 export function cmdObserve(opts) {
@@ -148,7 +155,7 @@ export function cmdResult(opts) {
   if (!fileExistsRetry(job.result_file)) {
     die(`job ${job.id} (${job.status}) has no stored result. Log: ${job.log_file}`);
   }
-  renderJobResponse(job, { root: jobRoot });
+  renderJobResponse(job, { root: jobRoot, outputPath: opts.output || null });
   process.exitCode = job.status === 'attention' ? 5 : 0;
 }
 
