@@ -18,7 +18,7 @@ function assertNoUtf8Bom(filePath) {
 }
 
 function withOutputFixture(fn) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cospan-output-flag-'));
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cospan-output-flag-')));
   const repo = makeTempGitRepo(root);
   const home = path.join(root, 'cospan-home');
   fs.mkdirSync(home, { recursive: true });
