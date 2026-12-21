@@ -184,6 +184,37 @@ test('rejects unsupported --output combinations with non-zero exit', () =>
       const section = helpRes.stdout.slice(helpRes.stdout.indexOf(`cospan ${cmd}`));
       assert.match(section, /\[--output <p>\]/, `help should document --output on ${cmd}`);
     }
+
+    const helpWithOutput = run(['send', '--output', out, '--help']);
+    assert.equal(helpWithOutput.code, 0, helpWithOutput.stderr);
+    assert.match(helpWithOutput.stdout, /Usage:/);
+  }));
+
+test('fails fast before launching work when --output path cannot be a regular file', () =>
+  withOutputFixture(({ repo, run }) => {
+    const existingDir = path.join(repo, 'existing-dir');
+    fs.mkdirSync(existingDir);
+    const parentIsFile = path.join(repo, 'README.md', 'out.md');
+    const trailingSep = `trailing-dir${path.sep}`;
+
+    for (const badPath of [existingDir, parentIsFile, trailingSep]) {
+      const sendRes = run(
+        ['send', '--to', 'codex', '--wait', '--output', badPath, '--prompt', 'should not start'],
+        { FAKE_CODEX_HANG: '1' }
+      );
+      assert.notEqual(sendRes.code, 0, `send should fail fast for ${badPath}`);
+      assert.match(sendRes.stderr, /--output/, sendRes.stderr);
+      assert.equal(sendRes.stderr.includes('started'), false, sendRes.stderr);
+
+      const askRes = run(
+        ['ask', '--to', 'codex', '--output', badPath, '--prompt', 'should not run'],
+        { FAKE_CODEX_HANG: '1' }
+      );
+      assert.notEqual(askRes.code, 0, `ask should fail fast for ${badPath}`);
+      assert.match(askRes.stderr, /--output/, askRes.stderr);
+      assert.equal(askRes.stderr.includes('[cospan] ask'), false, askRes.stderr);
+    }
+    assert.equal(fs.existsSync(path.join(repo, 'trailing-dir')), false);
   }));
 
 test('running job exits 2 without creating or overwriting --output', () =>

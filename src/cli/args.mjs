@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { assertWritableOutputPath } from '../runtime/file-io.mjs';
 import {
   DEFAULT_ASK_TIMEOUT,
   DEFAULT_SEND_TIMEOUT,
@@ -91,7 +92,7 @@ const OUTPUT_SUBCMDS = new Set(['send', 'continue', 'restart', 'ask', 'wait', 'r
 const WAIT_REQUIRED_OUTPUT_SUBCMDS = new Set(['send', 'continue', 'restart']);
 
 function validateOutputFlag(subcmd, opts) {
-  if (opts.output === undefined) return;
+  if (opts.output === undefined || opts.help || opts.version) return;
   if (!String(opts.output).trim()) die('--output requires a non-empty file path');
   if (!OUTPUT_SUBCMDS.has(subcmd)) {
     die(`--output is not supported on ${subcmd || 'this command'}`);
@@ -99,6 +100,15 @@ function validateOutputFlag(subcmd, opts) {
   if (opts.json) die('cannot combine `--output` and `--json`');
   if (WAIT_REQUIRED_OUTPUT_SUBCMDS.has(subcmd) && !opts.wait) {
     die(`--output requires --wait on ${subcmd}`);
+  }
+}
+
+export function validateOutputPath(outputPath) {
+  if (outputPath === undefined || outputPath === null) return;
+  try {
+    assertWritableOutputPath(outputPath);
+  } catch (err) {
+    die(err.message);
   }
 }
 

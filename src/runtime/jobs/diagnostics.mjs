@@ -322,14 +322,17 @@ function formatStoredJobDeliverable(job, status, body) {
   );
 }
 
-function writeStoredJobDeliverable(job, status, body, outputPath = null) {
-  const deliverable = formatStoredJobDeliverable(job, status, body);
+export function emitDeliverable(content, outputPath = null) {
   if (outputPath) {
-    const written = writeOutputFile(outputPath, deliverable);
+    const written = writeOutputFile(outputPath, content);
     process.stderr.write(`[cospan] wrote output to ${written.path} (${written.bytes} bytes)\n`);
-    return body.endsWith('\n');
+    return;
   }
-  process.stdout.write(deliverable);
+  process.stdout.write(content);
+}
+
+function writeStoredJobDeliverable(job, status, body, outputPath = null) {
+  emitDeliverable(formatStoredJobDeliverable(job, status, body), outputPath);
   return body.endsWith('\n');
 }
 

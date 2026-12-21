@@ -1,3 +1,4 @@
+import { validateOutputPath } from './args.mjs';
 import { collectUniqueWaitIds, waitForBatchJobs } from '../runtime/jobs/batch-wait.mjs';
 import {
   DEFAULT_WAIT_TIMEOUT,
@@ -106,6 +107,7 @@ export async function cmdWait(opts) {
   if (opts.output !== undefined && ids.length > 1) {
     die('--output is only supported when waiting on a single job');
   }
+  validateOutputPath(opts.output);
   const timeout = opts.timeout || DEFAULT_WAIT_TIMEOUT;
   const budget = durationToMs(timeout);
   if (!Number.isFinite(budget) || budget < 0)
@@ -129,6 +131,7 @@ export function cmdObserve(opts) {
 }
 
 export function cmdResult(opts) {
+  validateOutputPath(opts.output);
   const root = repoRoot();
   const id = opts._[0] || opts.id || null;
   let jobRoot = root;

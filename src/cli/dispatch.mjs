@@ -12,12 +12,12 @@ import { DEFAULT_ASK_TIMEOUT, die, durationToMs } from '../runtime/jobs/contract
 import {
   pickExplicitPermission,
   readTaskPrompt,
+  validateOutputPath,
   validatePermissionsFlags,
   validateSendTimeout,
 } from './args.mjs';
 import { liveJobStatus, loadState, repoRoot, resolveJob } from '../runtime/jobs/store.mjs';
-import { formatCliFailure } from '../runtime/jobs/diagnostics.mjs';
-import { writeOutputFile } from '../runtime/file-io.mjs';
+import { emitDeliverable, formatCliFailure } from '../runtime/jobs/diagnostics.mjs';
 import { launchDetachedJob } from '../runtime/jobs/worker.mjs';
 import { processTable, stopExecution } from '../runtime/jobs/process-tree.mjs';
 import { consumeCachedUpdateNotice, triggerBackgroundUpdateCheck } from './update-check.mjs';
@@ -33,6 +33,7 @@ function validateWaitFlags(opts) {
   if (opts.wait && opts.json) {
     die('cannot combine `--wait` and `--json`');
   }
+  validateOutputPath(opts.output);
 }
 
 async function waitForLaunchedJob(record, { root, timeout, detail, outputPath = null }) {
@@ -312,6 +313,7 @@ async function executeForegroundAsk(driver, binary, inv, options) {
 export async function cmdAsk(opts) {
   if (!opts.to) die('`ask` requires `--to <agy|codex|claude|dsh|grok>`');
   validatePermissionsFlags(opts);
+  validateOutputPath(opts.output);
   const driver = getDriver(opts.to);
   const binary = resolveTargetBinary(driver.id);
   if (!binary) {
@@ -359,13 +361,7 @@ export async function cmdAsk(opts) {
       (resolvedCfg.effort ? ` effort=${resolvedCfg.effort}` : '') +
       ` permissions=${permissions} duration=${elapsed}s\n`
   );
-  const output = (parsed.response || '').trimEnd() + '\n';
-  if (opts.output) {
-    const written = writeOutputFile(opts.output, output);
-    process.stderr.write(`[cospan] wrote output to ${written.path} (${written.bytes} bytes)\n`);
-    return;
-  }
-  process.stdout.write(output);
+  emitDeliverable((parsed.response || '').trimEnd() + '\n', opts.output || null);
 }
 
 function resolveContinuationSourceJob(opts, root) {
